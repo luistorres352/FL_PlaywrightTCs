@@ -119,10 +119,12 @@ class PomLoginPage(RobotResourceBase):
 
         self._log_step("Input Login Username    ${username}")
         self.input_login_username(username)
+        self._log_step("Click Login Button (username step)")
+        self.click_login_button()
         self._log_step("Input Login Password    ${password}")
         self.input_login_password(password)
         self._log_step("#    Click Remember Me Checkbox On Login Page    #Remove this step due to username gray when login again")
-        self._log_step("Click Login Button")
+        self._log_step("Click Login Button (password step)")
         self.click_login_button()
         self._log_step("#    Verify Lightning View Enabled")
         self._log_step("#    Wait Until Keyword Succeeds    2min    1    Location Should Contain    /home    User doesn't login successfully.")

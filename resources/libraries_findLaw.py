@@ -257,9 +257,9 @@ class LibrariesFindLaw(RobotResourceBase):
         self._log_step("Click Specific Image Button By Name In Details Page    Create SSD")
         self.run_step("Click Specific Image Button By Name In Details Page", "Create SSD")
         for attempt in range(1, 4):
-            # The Create SSD action is slow, but a shorter readiness window keeps retries responsive.
+            # Allow up to 30s for the Create SSD form fields to render.
             form_ready = False
-            for _ in range(7):
+            for _ in range(30):
                 if _is_source_system_form_ready():
                     form_ready = True
                     break
@@ -267,24 +267,20 @@ class LibrariesFindLaw(RobotResourceBase):
             if form_ready:
                 break
             if attempt < 3:
-                self.logger.warning("[CREATE-SSD-RETRY] source system form not detected after 7s, retry=%s", attempt)
+                self.logger.warning("[CREATE-SSD-RETRY] source system form not detected after 30s, retry=%s", attempt)
                 self.run_step("Go To", "${OPPORTUNITY_URL}")
                 self.run_step("Click Specific Tab Name In Details Page", "Details")
                 self.run_step("Scroll Through Page")
                 self.run_step("Click Specific Image Button By Name In Details Page", "Create SSD")
             else:
-                raise AssertionError("Create SSD did not open the Create New Source System form after waiting 7 seconds.")
+                raise AssertionError("Create SSD did not open the Create New Source System form after waiting 30 seconds.")
         self._log_step("## Step 2 ##")
         self._log_step("Verify Create New Source System Page Loaded")
         self.run_step("Verify Create New Source System Page Loaded")
-        self._log_step("Select Option Under Dropdown In Create New Source System Page    Sales Org    WEST")
-        self.run_step("Select Option Under Dropdown In Create New Source System Page", "Sales Org", "WEST")
-        self._log_step("Sleep   3s")
-        self.run_step("Sleep", "3s")
-        self._log_step("Select Option Under Dropdown In Create New Source System Page    Customer Group     FIRM")
-        self.run_step("Select Option Under Dropdown In Create New Source System Page", "Customer Group", "FIRM")
-        self._log_step("Sleep   3s")
-        self.run_step("Sleep", "3s")
+        self._log_step("Verify Value Of Specific Field In Create New Source System Page    Sales Org    WEST")
+        self.run_step("Verify Value Of Specific Field In Create New Source System Page", "Sales Org", "WEST")
+        self._log_step("Verify Value Of Specific Field In Create New Source System Page    Customer Group    FIRM")
+        self.run_step("Verify Value Of Specific Field In Create New Source System Page", "Customer Group", "FIRM")
         self._log_step("Select Option Under Dropdown In Create New Source System Page    Industry     FIRM-LAW MEDIUM")
         self.run_step("Select Option Under Dropdown In Create New Source System Page", "Industry", "FIRM-LAW MEDIUM")
         self._log_step("Input Value Into Specific Field In Create New Source System Page    Email   ${EMAIL}")

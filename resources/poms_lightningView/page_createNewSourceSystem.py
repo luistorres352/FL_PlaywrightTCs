@@ -56,6 +56,73 @@ class PageCreateNewSourceSystem(RobotResourceBase):
 
         raise AssertionError(f"Unable to select combobox option '{option}' for '{dropdown_name}'.") from last_error
 
+    def _read_field_display_value(self, field_name: str) -> str | None:
+        frames = [self.page] + list(self.page.frames)
+        debug_notes = []
+        js = """
+            (label) => {
+                const clean = (s) => (s || '').replace(/\\s+/g, ' ').trim();
+                const td = label.closest('td');
+                if (td) {
+                    let sib = td.nextElementSibling;
+                    while (sib) {
+                        const t = clean(sib.innerText || sib.textContent);
+                        if (t) return t;
+                        sib = sib.nextElementSibling;
+                    }
+                }
+                const container = label.closest('.slds-form-element');
+                if (container) {
+                    const staticEl = container.querySelector('.slds-form-element__static, lightning-formatted-text');
+                    if (staticEl) {
+                        const t = clean(staticEl.innerText || staticEl.textContent);
+                        if (t) return t;
+                    }
+                    const select = container.querySelector('select');
+                    if (select && select.selectedIndex >= 0) {
+                        const opt = select.options[select.selectedIndex];
+                        const t = clean(opt ? opt.textContent : select.value);
+                        if (t) return t;
+                    }
+                    const combo = container.querySelector("[role='combobox'], button[aria-haspopup='listbox'], input[role='combobox']");
+                    if (combo) {
+                        const t = clean(combo.getAttribute('value') || combo.innerText || combo.textContent);
+                        if (t) return t;
+                    }
+                }
+                let node = label.nextElementSibling;
+                while (node) {
+                    const t = clean(node.innerText || node.textContent);
+                    if (t) return t;
+                    node = node.nextElementSibling;
+                }
+                return null;
+            }
+        """
+        for frame in frames:
+            try:
+                label_loc = frame.locator(f"xpath=//label[normalize-space()='{field_name}']").first
+                if label_loc.count() == 0:
+                    continue
+            except Exception as exc:
+                debug_notes.append(f"label lookup failed: {exc}")
+                continue
+
+            try:
+                value_text = label_loc.evaluate(js)
+            except Exception as exc:
+                debug_notes.append(f"evaluate failed: {exc}")
+                continue
+
+            if value_text:
+                self.logger.warning("[SSD-FIELD-READ] field=%s value=%r", field_name, value_text)
+                return value_text
+            debug_notes.append("no value found in this frame")
+
+        if debug_notes:
+            self.logger.warning("[SSD-FIELD-READ-FAIL] field=%s notes=%s", field_name, debug_notes)
+        return None
+
     def _select_option_from_any_frame(self, dropdown_name: str, option: str) -> bool:
         select_xpath = f"//label[normalize-space()='{dropdown_name}']/following::select[1]"
         norm_target = " ".join(option.split()).strip().lower()
@@ -161,6 +228,22 @@ class PageCreateNewSourceSystem(RobotResourceBase):
             # Salesforce can render this field as a Lightning combobox instead of a native <select>.
             self.logger.warning("[SSD-DROPDOWN-FALLBACK] dropdown=%s option=%s error=%s", dropdown_name, option, exc)
             self._select_lightning_combobox_option(str(dropdown_name), str(option))
+        return None
+
+    def verify_value_of_specific_field_in_create_new_source_system_page(self, field_name= None, expected_value= None):
+        '''Verify Value Of Specific Field In Create New Source System Page\nVerifies the current (read-only) value of a field on the Create New Source System Page, without attempting to change it.\n*Argument(s):*\n- ${field_name} - The name of the field.\n- ${expected_value} - The expected value.'''
+        self._log_keyword_start("Verify Value Of Specific Field In Create New Source System Page")
+        self.set_var("field_name", field_name)
+        self.set_var("expected_value", expected_value)
+        actual_value = self._read_field_display_value(str(field_name))
+        if actual_value is None:
+            raise AssertionError(f"Unable to read value of field '{field_name}' on Create New Source System Page.")
+        normalized_actual = " ".join(actual_value.split()).strip().lower()
+        normalized_expected = " ".join(str(expected_value).split()).strip().lower()
+        if normalized_actual != normalized_expected:
+            raise AssertionError(
+                f"Field '{field_name}' has value '{actual_value}', expected '{expected_value}'."
+            )
         return None
 
     def click_button_by_name_in_create_new_source_system_page(self, button_name= None):
